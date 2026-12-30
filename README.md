@@ -133,6 +133,42 @@ sudo systemctl start music-processor.service
 journalctl -u music-processor.service
 ```
 
+## YouTube age-restricted downloads (MeTube)
+
+Music Processor processes completed downloads; it does not handle YouTube authentication.
+MeTube uses yt-dlp to download the audio. For age-restricted YouTube videos, the
+recommended deployment is a dedicated, persistent Chromium browser profile signed into
+the Google account used for YouTube.
+
+Avoid relying on manually exported cookies that must be replaced by hand. Instead, use
+a scheduled cookie-refresh service with the following safeguards:
+
+1. Extract cookies from the persistent Chromium profile using yt-dlp.
+2. Validate the exported cookies against a known age-restricted YouTube video.
+3. Back up the currently active MeTube cookies.
+4. Install the new cookies only after successful validation, using an atomic replacement.
+5. Keep cookie files and browser profile data private, with restrictive filesystem
+   permissions. Never commit cookies, credentials or app passwords to source control.
+6. Run the refresh automatically using a systemd timer.
+7. Configure a systemd failure notification to email diagnostic information if the
+   refresh fails.
+
+The browser does not need to remain open after signing in; its persistent profile must
+remain available to the refresh service. Keep the refresh helper separate from MeTube,
+and use a yt-dlp version compatible with the one running in MeTube.
+
+A failed validation does not prove that Google revoked the session. YouTube changes,
+authentication challenges and temporary network problems can also cause failures.
+The notification should report the failure and relevant logs without claiming a
+confirmed account revocation.
+
+If authentication has expired, sign into YouTube again in Chromium and run the refresh
+service manually. Do not replace the active cookie file with an unvalidated export.
+
+This approach has been tested with MeTube and yt-dlp 2026.12.12. The working reference
+implementation uses a daily systemd refresh and Gmail failure notifications. It does
+not require restarting MeTube or Navidrome during normal cookie refreshes.
+
 ## Development
 
 ```console
